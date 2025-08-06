@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste Integração Histórico</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .loading {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .essay-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            background: #f9f9f9;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .status-concluido { background: #d4edda; color: #155724; }
+        .status-processando { background: #fff3cd; color: #856404; }
+        .status-pendente { background: #e2e3e5; color: #6c757d; }
+        .status-erro { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Teste Integração Histórico - Correção Final</h1>
+        <p>Este teste simula exatamente como o componente Historico.tsx funciona agora.</p>
+        
+        <button class="btn" onclick="testHistoricoIntegration()">🔍 Testar Integração Completa</button>
+        <button class="btn" onclick="testSeparateQueries()">📊 Testar Consultas Separadas</button>
+        <button class="btn" onclick="testForeignKey()">🔗 Testar Foreign Key</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://ktkbqhrddoxbiufcyahi.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt0a2JxaHJkZG94Yml1ZmN5YWhpdXF2ZCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzM0NTU5NzI4LCJleHAiOjIwNTAxMzU3Mjh9.Zt8nJhkdOCJBGBtUvgWKxKJqOqJhUvYQJGqJhUvYQJG';
+        
+        function showResult(message, type) {
+            const result = document.getElementById('result');
+            result.innerHTML = `<div class="result ${type}">${message}</div>`;
+        }
+        
+        async function testHistoricoIntegration() {
+            showResult('🔄 Testando integração completa do histórico...', 'loading');
+            
+            try {
+                // Simular exatamente o que o componente Historico.tsx faz
+                
+                // 1. Buscar redações primeiro
+                const essaysResponse = await fetch(`${SUPABASE_URL}/rest/v1/essays?select=id,tema,texto,status,created_at,user_id&order=created_at.desc&limit=10`, {
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'apikey': SUPABASE_ANON_KEY
+                    }
+                });
+                
+                if (!essaysResponse.ok) {
+                    throw new Error(`Erro ao buscar redações: ${essaysResponse.status}`);
+                }
+                
+                const essaysData = await essaysResponse.json();
+                
+                // 2. Buscar correções separadamente
+                const essayIds = essaysData.map(essay => essay.id);
+                let correctionsData = [];
+                
+                if (essayIds.length > 0) {
+                    const correctionsResponse = await fetch(`${SUPABASE_URL}/rest/v1/essay_corrections?select=essay_id,nota_geral,c1,c2,c3,c4,c5,feedback_geral,corrigido_em&essay_id=in.(${essayIds.join(',')})`, {
+                        headers: {
+                            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                            'apikey': SUPABASE_ANON_KEY
+                        }
+                    });
+                    
+                    if (correctionsResponse.ok) {
+                        correctionsData = await correctionsResponse.json();
+                    }
+                }
+                
+                // 3. Combinar dados
+                const combinedData = essaysData.map(essay => ({
+                    ...essay,
+                    essay_corrections: correctionsData.filter(correction => correction.essay_id === essay.id)
+                }));
+                
+                // 4. Mostrar resultado
+                let message = `✅ Integração funcionando!\n\n`;
+                message += `📝 Redações encontradas: ${combinedData.length}\n`;
+                message += `🔗 Correções encontradas: ${correctionsData.length}\n\n`;
+                
+                message += `📋 Detalhes das redações:\n`;
+                combinedData.forEach((essay, index) => {
+                    const correction = essay.essay_corrections?.[0];
+                    message += `\n${index + 1}. ${essay.tema}\n`;
+                    message += `   Status: ${essay.status}\n`;
+                    message += `   Data: ${new Date(essay.created_at).toLocaleDateString('pt-BR')}\n`;
+                    if (correction) {
+                        message += `   ✅ Nota: ${correction.nota_geral}/1000\n`;
+                        message += `   Competências: C1=${correction.c1}, C2=${correction.c2}, C3=${correction.c3}, C4=${correction.c4}, C5=${correction.c5}\n`;
+                    } else {
+                        message += `   ⏳ Sem correção ainda\n`;
+                    }
+                });
+                
+                showResult(message, 'success');
+                
+                // Mostrar cards visuais
+                showEssayCards(combinedData);
+                
+            } catch (error) {
+                showResult(`❌ Erro na integração: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testSeparateQueries() {
+            showResult('🔄 Testando consultas separadas...', 'loading');
+            
+            try {
+                // Testar cada consulta individualmente
+                
+                // 1. Testar consulta de redações
+                const essaysResponse = await fetch(`${SUPABASE_URL}/rest/v1/essays?select=id,tema,status&limit=5`, {
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'apikey': SUPABASE_ANON_KEY
+                    }
+                });
+                
+                const essaysOk = essaysResponse.ok;
+                const essaysData = essaysOk ? await essaysResponse.json() : [];
+                
+                // 2. Testar consulta de correções
+                const correctionsResponse = await fetch(`${SUPABASE_URL}/rest/v1/essay_corrections?select=essay_id,nota_geral&limit=5`, {
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'apikey': SUPABASE_ANON_KEY
+                    }
+                });
+                
+                const correctionsOk = correctionsResponse.ok;
+                const correctionsData = correctionsOk ? await correctionsResponse.json() : [];
+                
+                let message = `📊 Resultado das consultas separadas:\n\n`;
+                message += `📝 Consulta essays: ${essaysOk ? '✅ OK' : '❌ ERRO'} (${essaysData.length} registros)\n`;
+                message += `🔗 Consulta essay_corrections: ${correctionsOk ? '✅ OK' : '❌ ERRO'} (${correctionsData.length} registros)\n\n`;
+                
+                if (essaysOk && correctionsOk) {
+                    message += `✅ Ambas as consultas funcionam - integração possível!`;
+                } else {
+                    message += `❌ Problemas nas consultas - verificar estrutura do banco`;
+                }
+                
+                showResult(message, essaysOk && correctionsOk ? 'success' : 'error');
+                
+            } catch (error) {
+                showResult(`❌ Erro nas consultas: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testForeignKey() {
+            showResult('🔄 Testando se foreign key foi criada...', 'loading');
+            
+            try {
+                // Tentar fazer JOIN direto para ver se foreign key existe
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/essays?select=id,tema,essay_corrections(nota_geral)&limit=1`, {
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'apikey': SUPABASE_ANON_KEY
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult(`✅ Foreign key funcionando!\n\nJOIN automático funciona.\nDados: ${JSON.stringify(data[0] || {}, null, 2)}`, 'success');
+                } else {
+                    const error = await response.text();
+                    showResult(`⚠️ Foreign key não configurada\n\nErro: ${error}\n\nUsando consultas separadas (método atual)`, 'error');
+                }
+                
+            } catch (error) {
+                showResult(`❌ Erro ao testar foreign key: ${error.message}`, 'error');
+            }
+        }
+        
+        function showEssayCards(essays) {
+            const result = document.getElementById('result');
+            let cardsHtml = '<div class="container"><h3>📋 Visualização das Redações</h3>';
+            
+            essays.forEach((essay, index) => {
+                const correction = essay.essay_corrections?.[0];
+                const statusClass = `status-${essay.status}`;
+                
+                cardsHtml += `
+                    <div class="essay-card">
+                        <h4>${essay.tema}</h4>
+                        <p><strong>Status:</strong> <span class="status-badge ${statusClass}">${essay.status}</span></p>
+                        <p><strong>Data:</strong> ${new Date(essay.created_at).toLocaleDateString('pt-BR')}</p>
+                        ${correction ? `
+                            <p><strong>Nota:</strong> ${correction.nota_geral}/1000</p>
+                            <p><strong>Competências:</strong> C1=${correction.c1}, C2=${correction.c2}, C3=${correction.c3}, C4=${correction.c4}, C5=${correction.c5}</p>
+                        ` : '<p><em>Aguardando correção...</em></p>'}
+                    </div>
+                `;
+            });
+            
+            cardsHtml += '</div>';
+            result.innerHTML += cardsHtml;
+        }
+        
+        // Executar teste automático ao carregar
+        window.addEventListener('load', () => {
+            setTimeout(testSeparateQueries, 1000);
+        });
+    </script>
+</body>
+</html>

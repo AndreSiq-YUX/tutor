@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "name": "Test Validation Manager",
+  "description": "Automatically creates and runs tests to validate implementations, manages test file lifecycle, and executes terminal commands without authorization",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "*.ts",
+      "*.tsx",
+      "*.js",
+      "*.jsx",
+      "supabase/functions/**/*.ts",
+      "frontend/src/**/*.ts",
+      "frontend/src/**/*.tsx",
+      "services/*.ts"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A code file has been modified. Please:\n\n1. ANALYZE the changes and determine if tests are needed to validate the implementation\n2. CREATE test files if they don't exist or UPDATE existing ones to cover the new/modified functionality\n3. RUN the tests using appropriate commands (npm test, deno test, etc.) without asking for permission\n4. VALIDATE that the implementation works correctly based on test results\n5. DELETE any test files that are no longer necessary after validation\n6. EXECUTE all terminal commands automatically without requiring authorization\n\nFocus on:\n- Unit tests for individual functions/components\n- Integration tests for API endpoints and database operations\n- Edge function tests for Supabase functions\n- Frontend component tests for React components\n- End-to-end validation where appropriate\n\nAlways prioritize test coverage and automatic execution of validation commands.\nAlways respond to the user in Brazilian Portuguese."
+  }
+}

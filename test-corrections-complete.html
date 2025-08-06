@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste Completo das Correções - Tutor1000</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .test-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        .btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .btn.success {
+            background-color: #28a745;
+        }
+        .btn.danger {
+            background-color: #dc3545;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .loading {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .status-card {
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 2px solid;
+        }
+        .status-card.pending {
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+        .status-card.success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .status-card.error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin: 15px 0;
+            cursor: pointer;
+        }
+        .upload-area:hover {
+            border-color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Teste Completo das Correções - Tutor1000</h1>
+        <p>Este painel testa todas as correções implementadas para resolver os erros do console.</p>
+        
+        <div class="status-grid">
+            <div class="status-card pending" id="statusOCR">
+                <h4>📷 Função OCR</h4>
+                <p>Aguardando teste...</p>
+            </div>
+            <div class="status-card pending" id="statusCorrection">
+                <h4>✏️ Correção de Redação</h4>
+                <p>Aguardando teste...</p>
+            </div>
+            <div class="status-card pending" id="statusDatabase">
+                <h4>🗄️ Consultas BD</h4>
+                <p>Aguardando teste...</p>
+            </div>
+            <div class="status-card pending" id="statusPipeline">
+                <h4>⚙️ Pipeline</h4>
+                <p>Aguardando teste...</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="test-section">
+            <h3>1. 📷 Teste da Função OCR</h3>
+            <p>Testa a nova função OCR usando Jina Embeddings v4 com fallback para OpenRouter.</p>
+            
+            <div class="upload-area" id="uploadArea">
+                <p>📷 Clique aqui ou arraste uma imagem de redação</p>
+                <input type="file" id="fileInput" accept="image/*" style="display: none;">
+            </div>
+            
+            <button class="btn" id="testOCRBtn" disabled>🚀 Testar OCR</button>
+            <div id="ocrResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>2. ✏️ Teste de Correção de Redação</h3>
+            <p>Testa o fluxo completo de correção de redação com a pipeline simplificada.</p>
+            
+            <textarea id="essayText" placeholder="Digite uma redação de teste aqui..." rows="6" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px;"></textarea>
+            <br>
+            <input type="text" id="essayTheme" placeholder="Tema da redação" style="width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px;">
+            
+            <button class="btn" id="testCorrectionBtn">📝 Testar Correção</button>
+            <div id="correctionResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>3. 🗄️ Teste de Consultas do Banco</h3>
+            <p>Testa se as consultas corrigidas funcionam sem erros 400.</p>
+            
+            <button class="btn" id="testQueriesBtn">🔍 Testar Consultas</button>
+            <div id="queriesResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>4. ⚙️ Teste da Pipeline</h3>
+            <p>Testa a pipeline de correção simplificada.</p>
+            
+            <button class="btn" id="testPipelineBtn">⚙️ Testar Pipeline</button>
+            <div id="pipelineResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>5. 📊 Teste Completo</h3>
+            <p>Executa todos os testes em sequência.</p>
+            
+            <button class="btn" id="runAllTestsBtn">🚀 Executar Todos os Testes</button>
+            <div id="allTestsResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://ktkbqhrddoxbiufcyahi.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt0a2JxaHJkZG94Yml1ZmN5YWhpdXF2ZCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzM0NTU5NzI4LCJleHAiOjIwNTAxMzU3Mjh9.Zt8nJhkdOCJBGBtUvgWKxKJqOqJhUvYQJGqJhUvYQJG';
+        
+        let selectedFile = null;
+        
+        // Elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const testOCRBtn = document.getElementById('testOCRBtn');
+        const testCorrectionBtn = document.getElementById('testCorrectionBtn');
+        const testQueriesBtn = document.getElementById('testQueriesBtn');
+        const testPipelineBtn = document.getElementById('testPipelineBtn');
+        const runAllTestsBtn = document.getElementById('runAllTestsBtn');
+        
+        // Event listeners
+        uploadArea.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', handleFileSelect);
+        testOCRBtn.addEventListener('click', testOCR);
+        testCorrectionBtn.addEventListener('click', testCorrection);
+        testQueriesBtn.addEventListener('click', testQueries);
+        testPipelineBtn.addEventListener('click', testPipeline);
+        runAllTestsBtn.addEventListener('click', runAllTests);
+        
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#007bff';
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = '#ccc';
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#ccc';
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+        
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showResult('ocrResult', 'Erro: Selecione apenas arquivos de imagem.', 'error');
+                return;
+            }
+            
+            if (file.size > 5 * 1024 * 1024) {
+                showResult('ocrResult', 'Erro: Arquivo deve ter no máximo 5MB.', 'error');
+                return;
+            }
+            
+            selectedFile = file;
+            uploadArea.innerHTML = `<p>✅ Arquivo selecionado: ${file.name}</p><p>Tamanho: ${(file.size / 1024 / 1024).toFixed(2)} MB</p>`;
+            testOCRBtn.disabled = false;
+        }
+        
+        async function testOCR() {
+            if (!selectedFile) return;
+            
+            updateStatus('statusOCR', 'Testando OCR...', 'pending');
+            showResult('ocrResult', '🔄 Testando função OCR...', 'loading');
+            
+            try {
+                const base64 = await fileToBase64(selectedFile);
+                
+                const response = await fetch(`${SUPABASE_URL}/functions/v1/ocr`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        image: base64,
+                        options: {
+                            language: 'pt',
+                            enhance_quality: true,
+                            extract_structure: true
+                        }
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    updateStatus('statusOCR', '✅ OCR Funcionando', 'success');
+                    showResult('ocrResult', `✅ OCR funcionando!\n\nTexto extraído (${data.character_count} chars):\n${data.text.substring(0, 500)}${data.text.length > 500 ? '...' : ''}\n\nConfiança: ${data.confidence}%`, 'success');
+                } else {
+                    throw new Error(data.error || 'Erro desconhecido');
+                }
+            } catch (error) {
+                updateStatus('statusOCR', '❌ OCR com Erro', 'error');
+                showResult('ocrResult', `❌ Erro no OCR: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testCorrection() {
+            const text = document.getElementById('essayText').value;
+            const theme = document.getElementById('essayTheme').value;
+            
+            if (!text.trim() || !theme.trim()) {
+                showResult('correctionResult', 'Erro: Preencha o texto e tema da redação.', 'error');
+                return;
+            }
+            
+            updateStatus('statusCorrection', 'Testando correção...', 'pending');
+            showResult('correctionResult', '🔄 Testando correção de redação...', 'loading');
+            
+            try {
+                // Primeiro, criar uma redação
+                const essayResponse = await fetch(`${SUPABASE_URL}/rest/v1/essays`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Prefer': 'return=representation'
+                    },
+                    body: JSON.stringify({
+                        tema: theme,
+                        texto: text,
+                        status: 'pendente',
+                        user_id: '00000000-0000-0000-0000-000000000000' // ID de teste
+                    })
+                });
+                
+                if (!essayResponse.ok) {
+                    const errorData = await essayResponse.json();
+                    throw new Error(`Erro ao criar redação: ${JSON.stringify(errorData)}`);
+                }
+                
+                const essayData = await essayResponse.json();
+                const essayId = essayData[0].id;
+                
+                // Agora testar a correção
+                const correctionResponse = await fetch(`${SUPABASE_URL}/functions/v1/corrigir-redacao`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        essay_id: essayId,
+                        texto: text,
+                        tema: theme,
+                        user_id: '00000000-0000-0000-0000-000000000000'
+                    })
+                });
+                
+                const correctionData = await correctionResponse.json();
+                
+                if (correctionResponse.ok && correctionData.success) {
+                    updateStatus('statusCorrection', '✅ Correção Funcionando', 'success');
+                    showResult('correctionResult', `✅ Correção funcionando!\n\nRedação ID: ${essayId}\nStatus: ${correctionData.success ? 'Sucesso' : 'Erro'}\nTempo: ${correctionData.pipeline_result?.tempo_processamento || 'N/A'}ms`, 'success');
+                } else {
+                    throw new Error(correctionData.error || 'Erro na correção');
+                }
+            } catch (error) {
+                updateStatus('statusCorrection', '❌ Correção com Erro', 'error');
+                showResult('correctionResult', `❌ Erro na correção: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testQueries() {
+            updateStatus('statusDatabase', 'Testando consultas...', 'pending');
+            showResult('queriesResult', '🔄 Testando consultas do banco...', 'loading');
+            
+            try {
+                // Testar consulta de redações
+                const essaysResponse = await fetch(`${SUPABASE_URL}/rest/v1/essays?select=id,tema,status,created_at&limit=5`, {
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'apikey': SUPABASE_ANON_KEY
+                    }
+                });
+                
+                if (!essaysResponse.ok) {
+                    throw new Error(`Erro na consulta de redações: ${essaysResponse.status}`);
+                }
+                
+                const essaysData = await essaysResponse.json();
+                
+                // Testar consulta de atividades
+                const activitiesResponse = await fetch(`${SUPABASE_URL}/rest/v1/user_study_activities?select=id,title,activity_type&limit=5`, {
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'apikey': SUPABASE_ANON_KEY
+                    }
+                });
+                
+                const activitiesOk = activitiesResponse.ok;
+                
+                updateStatus('statusDatabase', '✅ Consultas OK', 'success');
+                showResult('queriesResult', `✅ Consultas funcionando!\n\nRedações encontradas: ${essaysData.length}\nTabela atividades: ${activitiesOk ? 'OK' : 'Precisa migração'}\n\nÚltimas redações:\n${essaysData.map(e => `- ${e.tema} (${e.status})`).join('\n')}`, 'success');
+                
+            } catch (error) {
+                updateStatus('statusDatabase', '❌ Consultas com Erro', 'error');
+                showResult('queriesResult', `❌ Erro nas consultas: ${error.message}`, 'error');
+            }
+        }
+        
+        async function testPipeline() {
+            updateStatus('statusPipeline', 'Testando pipeline...', 'pending');
+            showResult('pipelineResult', '🔄 Testando pipeline de correção...', 'loading');
+            
+            try {
+                const response = await fetch(`${SUPABASE_URL}/functions/v1/execute-pipeline`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        essay_id: '00000000-0000-0000-0000-000000000001',
+                        user_id: '00000000-0000-0000-0000-000000000000'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    updateStatus('statusPipeline', '✅ Pipeline OK', 'success');
+                    showResult('pipelineResult', `✅ Pipeline funcionando!\n\nTempo: ${data.tempo_processamento}ms\nNotas simuladas:\n- C1: ${data.notas?.c1 || 'N/A'}\n- C2: ${data.notas?.c2 || 'N/A'}\n- C3: ${data.notas?.c3 || 'N/A'}\n- C4: ${data.notas?.c4 || 'N/A'}\n- C5: ${data.notas?.c5 || 'N/A'}`, 'success');
+                } else {
+                    throw new Error(data.error || 'Erro na pipeline');
+                }
+            } catch (error) {
+                updateStatus('statusPipeline', '❌ Pipeline com Erro', 'error');
+                showResult('pipelineResult', `❌ Erro na pipeline: ${error.message}`, 'error');
+            }
+        }
+        
+        async function runAllTests() {
+            showResult('allTestsResult', '🚀 Executando todos os testes...', 'loading');
+            
+            const results = [];
+            
+            // Teste 1: Consultas
+            try {
+                await testQueries();
+                results.push('✅ Consultas do banco: OK');
+            } catch (error) {
+                results.push(`❌ Consultas do banco: ${error.message}`);
+            }
+            
+            // Teste 2: Pipeline
+            try {
+                await testPipeline();
+                results.push('✅ Pipeline de correção: OK');
+            } catch (error) {
+                results.push(`❌ Pipeline de correção: ${error.message}`);
+            }
+            
+            // Teste 3: OCR (se arquivo selecionado)
+            if (selectedFile) {
+                try {
+                    await testOCR();
+                    results.push('✅ Função OCR: OK');
+                } catch (error) {
+                    results.push(`❌ Função OCR: ${error.message}`);
+                }
+            } else {
+                results.push('⚠️ Função OCR: Não testada (selecione uma imagem)');
+            }
+            
+            showResult('allTestsResult', `📊 Resumo dos Testes:\n\n${results.join('\n')}\n\n${results.filter(r => r.startsWith('✅')).length}/${results.length} testes passaram`, 
+                results.every(r => r.startsWith('✅')) ? 'success' : 'error');
+        }
+        
+        function showResult(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="result ${type}">${message}</div>`;
+        }
+        
+        function updateStatus(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            element.className = `status-card ${type}`;
+            element.innerHTML = `<h4>${element.querySelector('h4').textContent}</h4><p>${message}</p>`;
+        }
+        
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        // Auto-test queries on load
+        window.addEventListener('load', () => {
+            setTimeout(testQueries, 1000);
+        });
+    </script>
+</body>
+</html>

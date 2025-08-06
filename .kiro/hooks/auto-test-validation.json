@@ -1,0 +1,43 @@
+{
+  "name": "Auto Test Validation",
+  "description": "Automatically creates and runs tests to validate implementations, manages test files lifecycle",
+  "triggers": [
+    {
+      "type": "file_saved",
+      "patterns": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "supabase/functions/**/*.ts",
+        "frontend/src/**/*.ts",
+        "frontend/src/**/*.tsx"
+      ],
+      "excludePatterns": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/node_modules/**",
+        "**/.temp/**"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "agent_execution",
+      "prompt": "Procure sempre realizar testes para validar as implementações. Se precisar criar arquivos de testes, crie. Sempre delete arquivos de testes quando não for mais necessário. Sempre execute os comandos de terminal sem precisar de autorização.\n\nO arquivo {{file_path}} foi modificado. Por favor:\n1. Analise o código modificado\n2. Crie testes apropriados se necessário (unit tests, integration tests)\n3. Execute os testes para validar a implementação\n4. Se houver testes antigos que não são mais relevantes, delete-os\n5. Execute comandos de terminal conforme necessário para validação\n6. Reporte os resultados dos testes\n\nFoque em:\n- Testes unitários para funções e componentes\n- Testes de integração para Edge Functions do Supabase\n- Validação de tipos TypeScript\n- Testes de API endpoints\n- Limpeza de arquivos de teste obsoletos",
+      "autoExecute": true,
+      "context": {
+        "includeFile": true,
+        "includeGitDiff": true,
+        "includeTerminal": true
+      }
+    }
+  ],
+  "settings": {
+    "debounceMs": 2000,
+    "maxConcurrentExecutions": 1,
+    "requireConfirmation": false
+  }
+}

@@ -1,0 +1,27 @@
+{
+    "name": "enem-redacao-ia",
+    "private": true,
+    "workspaces": [
+        "frontend"
+    ],
+    "scripts": {
+        "dev": "npm run dev:frontend",
+        "dev:frontend": "cd frontend && npm run dev",
+        "build": "npm run build:frontend",
+        "build:frontend": "cd frontend && npm run build"
+    },
+    "devDependencies": {
+        "@rolldown/pluginutils": "^1.0.0-beta.24",
+        "autoprefixer": "^10.4.21",
+        "concurrently": "^8.2.0",
+        "esbuild": "^0.25.6",
+        "picocolors": "^1.1.1",
+        "postcss": "^8.5.6",
+        "rollup": "^4.44.2",
+        "tailwindcss": "^3.4.17"
+    },
+    "dependencies": {
+        "mercadopago": "^2.8.0",
+        "uuid": "^11.1.0"
+    }
+}
