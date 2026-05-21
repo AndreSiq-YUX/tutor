@@ -55,6 +55,8 @@ O script usa `vite build` (sem bloqueio por `tsc`). Checagem de tipos opcional:
 npm run typecheck
 ```
 
+Há ~40 avisos TypeScript restantes (telas admin e componentes secundários); o build de produção (`npm run build`) não depende deles.
+
 ## 5. Deploy Edge Functions
 
 ```powershell

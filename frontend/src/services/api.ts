@@ -1,6 +1,10 @@
 import { env } from '../config/env';
 import { supabase } from './supabase';
-import { calculateCostMetrics, getAllModelsWithCosts, calculateCorrectionCost } from './costCalculator';
+import {
+  calculateCostMetrics,
+  getAllModelsWithCosts,
+  calculateCorrectionCost as calculateCorrectionCostFromCalculator,
+} from './costCalculator';
 
 export { supabase };
 
@@ -1264,8 +1268,8 @@ export const calculateCorrectionCost = (
       model: modelName,
       inputTokens: totalInputTokens,
       outputTokens: totalOutputTokens,
-      inputCost: Math.round((totalInputTokens / 1000000) * (API_PRICING[modelName]?.input || API_PRICING.default.input) * 10000) / 10000,
-      outputCost: Math.round((totalOutputTokens / 1000000) * (API_PRICING[modelName]?.output || API_PRICING.default.output) * 10000) / 10000,
+      inputCost: Math.round((totalInputTokens / 1000000) * ((API_PRICING as Record<string, { input: number; output: number }>)[modelName]?.input ?? API_PRICING.default.input) * 10000) / 10000,
+      outputCost: Math.round((totalOutputTokens / 1000000) * ((API_PRICING as Record<string, { input: number; output: number }>)[modelName]?.output ?? API_PRICING.default.output) * 10000) / 10000,
       calls: 6
     }
   };
@@ -1285,8 +1289,9 @@ export const getIAMetricsOverview = async () => {
       .from('essay_corrections')
       .select('c1, c2, c3, c4, c5');
 
-    const qualidade_media = corrections?.length > 0 
-      ? corrections.reduce((sum, c) => sum + ((c.c1 + c.c2 + c.c3 + c.c4 + c.c5) / 5), 0) / corrections.length
+    const correctionRows = corrections ?? [];
+    const qualidade_media = correctionRows.length > 0
+      ? correctionRows.reduce((sum, c) => sum + ((c.c1 + c.c2 + c.c3 + c.c4 + c.c5) / 5), 0) / correctionRows.length
       : 85;
 
     return {
@@ -2291,7 +2296,7 @@ export const getSystemMetrics = async (periodo: string = '1h'): Promise<SystemMe
     // Buscar correções no período
     const { data: corrections, error } = await supabase
       .from('essay_corrections')
-      .select('created_at, c1, c2, c3, c4, c5')
+      .select('created_at, c1, c2, c3, c4, c5, feedback_c1, feedback_c2, feedback_c3, feedback_c4, feedback_c5')
       .gte('created_at', startDate.toISOString())
       .order('created_at', { ascending: true });
 
@@ -2364,8 +2369,9 @@ export const getSystemStats = async () => {
     const todayCorrections = todayCorrectionsResult.count || 1;
     
     // Calcular qualidade média
-    const avgQuality = correctionsResult.data?.length > 0 
-      ? correctionsResult.data.reduce((sum, c) => sum + ((c.c1 + c.c2 + c.c3 + c.c4 + c.c5) / 5), 0) / correctionsResult.data.length
+    const correctionRows = correctionsResult.data ?? [];
+    const avgQuality = correctionRows.length > 0
+      ? correctionRows.reduce((sum, c) => sum + ((c.c1 + c.c2 + c.c3 + c.c4 + c.c5) / 5), 0) / correctionRows.length
       : 85;
 
     // Calcular custo real do dia
@@ -2507,7 +2513,7 @@ export const getCostBreakdown = async () => {
 // Função para calcular custo de uma correção específica
 export const getCorrectionCost = async (correctionId: string) => {
   try {
-    return await calculateCorrectionCost(correctionId);
+    return await calculateCorrectionCostFromCalculator(correctionId);
   } catch (error) {
     console.error('Erro ao calcular custo da correção:', error);
     return null;

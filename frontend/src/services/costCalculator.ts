@@ -161,18 +161,19 @@ const MODEL_ALIASES: { [key: string]: string } = {
 
 // Função para encontrar preço do modelo
 const findModelPricing = (provider: string, modelSlug: string): { input: number, output: number } => {
-  const providerPricing = API_PRICING[provider as keyof typeof API_PRICING];
+  const providerPricing = API_PRICING[provider as keyof typeof API_PRICING] as Record<
+    string,
+    { input: number; output: number }
+  > | undefined;
   if (!providerPricing) return API_PRICING.openrouter['gpt-4o-mini'];
-  
+
   const normalizedSlug = normalizeModelName(modelSlug);
-  
-  // 1. Buscar no mapeamento de aliases primeiro
+
   const aliasKey = MODEL_ALIASES[modelSlug] || MODEL_ALIASES[normalizedSlug];
   if (aliasKey && providerPricing[aliasKey]) {
     return providerPricing[aliasKey];
   }
-  
-  // 2. Buscar correspondência exata
+
   for (const [model, pricing] of Object.entries(providerPricing)) {
     if (normalizeModelName(model) === normalizedSlug) {
       return pricing;

@@ -42,8 +42,8 @@ export function Dashboard() {
   }, [user]);
 
   // Cálculos baseados em dados reais
-  const ultimaRedacao = redacoes.find(r => r.status === 'corrigida');
-  const redacoesCorrigidas = redacoes.filter(r => r.status === 'corrigida').length;
+  const ultimaRedacao = redacoes.find(r => r.status === 'concluido');
+  const redacoesCorrigidas = redacoes.filter(r => r.status === 'concluido').length;
   const redacoesPendentes = redacoes.filter(r => r.status === 'pendente').length;
   const mediaGeral = ultimaRedacao?.nota_geral || 0;
 

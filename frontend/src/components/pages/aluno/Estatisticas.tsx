@@ -159,25 +159,9 @@ export function Estatisticas() {
           break;
       }
 
-      // Buscar redações do período
-      const { data: essays, error: essaysError } = await supabase
+      const { data: essaysRaw, error: essaysError } = await supabase
         .from('essays')
-        .select(`
-          id,
-          tema,
-          created_at,
-          status,
-          essay_corrections (
-            c1,
-            c2,
-            c3,
-            c4,
-            c5,
-            nota_geral,
-            corrigido_em,
-            modelo_usado
-          )
-        `)
+        .select('id, tema, created_at, status')
         .eq('user_id', user!.id)
         .eq('status', 'concluido')
         .gte('created_at', dataInicio.toISOString())
@@ -185,8 +169,42 @@ export function Estatisticas() {
 
       if (essaysError) throw essaysError;
 
-      // Buscar badges do usuário
-      const { data: userBadges, error: badgesError } = await supabase
+      const essayIds = (essaysRaw ?? []).map((e) => e.id);
+      let correctionsMap: Record<string, EssayWithCorrections['essay_corrections']> = {};
+
+      if (essayIds.length > 0) {
+        const { data: correctionsData, error: correctionsError } = await supabase
+          .from('essay_corrections')
+          .select('essay_id, c1, c2, c3, c4, c5, nota_geral, corrigido_em, modelo_usado')
+          .in('essay_id', essayIds);
+
+        if (correctionsError) throw correctionsError;
+
+        for (const row of correctionsData ?? []) {
+          if (!row.essay_id) continue;
+          const entry = {
+            c1: row.c1,
+            c2: row.c2,
+            c3: row.c3,
+            c4: row.c4,
+            c5: row.c5,
+            nota_geral: row.nota_geral,
+            corrigido_em: row.corrigido_em,
+            modelo_usado: row.modelo_usado,
+          };
+          const existing = correctionsMap[row.essay_id] ?? [];
+          correctionsMap[row.essay_id] = [...existing, entry];
+        }
+      }
+
+      const essays: EssayWithCorrections[] = (essaysRaw ?? []).map((e) => ({
+        ...e,
+        status: e.status as EssayWithCorrections['status'],
+        essay_corrections: correctionsMap[e.id],
+      }));
+
+      let userBadges: UserBadge[] = [];
+      const { data: badgesData, error: badgesError } = await supabase
         .from('user_badges')
         .select(`
           id,
@@ -200,10 +218,11 @@ export function Estatisticas() {
         .eq('user_id', user!.id)
         .order('data_conquista', { ascending: false });
 
-      if (badgesError) throw badgesError;
+      if (!badgesError && badgesData) {
+        userBadges = badgesData as UserBadge[];
+      }
 
-      // Processar dados
-      const processedData = processEstatisticas(essays || [], (userBadges || []) as UserBadge[]);
+      const processedData = processEstatisticas(essays, userBadges);
       setEstatisticas(processedData);
 
     } catch (err: any) {

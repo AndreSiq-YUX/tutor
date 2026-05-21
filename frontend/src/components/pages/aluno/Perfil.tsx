@@ -106,52 +106,70 @@ export function Perfil() {
 
       if (userError) throw userError;
 
-      // Buscar estatísticas de redações
       const { data: essaysData, error: essaysError } = await supabase
         .from('essays')
-        .select('id, status, nota_geral')
+        .select('id, status, created_at')
         .eq('user_id', user?.id);
 
       if (essaysError) throw essaysError;
 
-      // Calcular estatísticas
-      const totalRedacoes = essaysData?.length || 0;
-      const redacoesCorrigidas = essaysData?.filter(essay => essay.status === 'corrigida') || [];
-      const sequenciaAtual = calculateStreak(essaysData || []);
-      const pontuacaoTotal = redacoesCorrigidas.reduce((acc, essay) => acc + (essay.nota_geral || 0), 0);
+      const essayIds = (essaysData ?? []).map((e) => e.id);
+      let correctionsByEssay: Record<string, number> = {};
 
-      // Construir perfil
+      if (essayIds.length > 0) {
+        const { data: correctionsData, error: correctionsError } = await supabase
+          .from('essay_corrections')
+          .select('essay_id, nota_geral')
+          .in('essay_id', essayIds);
+
+        if (correctionsError) throw correctionsError;
+
+        correctionsByEssay = (correctionsData ?? []).reduce<Record<string, number>>((acc, row) => {
+          if (row.essay_id) acc[row.essay_id] = row.nota_geral ?? 0;
+          return acc;
+        }, {});
+      }
+
+      const totalRedacoes = essaysData?.length || 0;
+      const redacoesConcluidas =
+        essaysData?.filter((essay) => essay.status === 'concluido') || [];
+      const sequenciaAtual = calculateStreak(essaysData || []);
+      const pontuacaoTotal = redacoesConcluidas.reduce(
+        (acc, essay) => acc + (correctionsByEssay[essay.id] ?? 0),
+        0
+      );
+
       const userProfile: UserProfile = {
         id: userData.id,
         nome_completo: userData.nome_completo || '',
-        email: userData.email || '',
-        phone: userData.phone || '',
-        dataNascimento: userData.raw_user_meta_data?.dataNascimento || '',
-        escola: userData.raw_user_meta_data?.escola || '',
-        serie: userData.raw_user_meta_data?.serie || '',
-        cidade: userData.raw_user_meta_data?.cidade || '',
-        metaEnem: userData.raw_user_meta_data?.metaEnem || 750,
-        biografia: userData.raw_user_meta_data?.biografia || '',
-        created_at: userData.created_at,
+        email: userData.email || user?.email || '',
+        phone: '',
+        dataNascimento: '',
+        escola: '',
+        serie: '',
+        cidade: '',
+        metaEnem: 750,
+        biografia: '',
+        created_at: userData.criado_em || new Date().toISOString(),
         configuracoes: {
           notificacoes: {
-            correcaoCompleta: userData.raw_user_meta_data?.notificacoes?.correcaoCompleta ?? true,
-            novasAtividades: userData.raw_user_meta_data?.notificacoes?.novasAtividades ?? true,
-            lembretesDiarios: userData.raw_user_meta_data?.notificacoes?.lembretesDiarios ?? false,
-            resumoSemanal: userData.raw_user_meta_data?.notificacoes?.resumoSemanal ?? true,
-            marketing: userData.raw_user_meta_data?.notificacoes?.marketing ?? false,
+            correcaoCompleta: true,
+            novasAtividades: true,
+            lembretesDiarios: false,
+            resumoSemanal: true,
+            marketing: false,
           },
           privacidade: {
-            perfilPublico: userData.raw_user_meta_data?.privacidade?.perfilPublico ?? false,
-            mostrarProgresso: userData.raw_user_meta_data?.privacidade?.mostrarProgresso ?? true,
-            permitirConexoes: userData.raw_user_meta_data?.privacidade?.permitirConexoes ?? true,
+            perfilPublico: false,
+            mostrarProgresso: true,
+            permitirConexoes: true,
           },
-          tema: userData.raw_user_meta_data?.tema || 'auto',
+          tema: 'auto',
         },
         estatisticas: {
           totalRedacoes,
           sequenciaAtual,
-          medalhas: userData.raw_user_meta_data?.medalhas || 0,
+          medalhas: 0,
           pontuacaoTotal,
         },
       };
@@ -165,10 +183,9 @@ export function Perfil() {
     }
   };
 
-  const calculateStreak = (essays: any[]) => {
-    // Lógica simplificada para calcular sequência
+  const calculateStreak = (essays: { status: string; created_at: string }[]) => {
     const sortedEssays = essays
-      .filter(essay => essay.status === 'corrigida')
+      .filter((essay) => essay.status === 'concluido')
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     
     return Math.min(sortedEssays.length, 7); // Máximo de 7 dias
@@ -186,19 +203,6 @@ export function Perfil() {
         .from('users')
         .update({
           nome_completo: profile.nome_completo,
-          phone: profile.phone,
-          raw_user_meta_data: {
-            dataNascimento: profile.dataNascimento,
-            escola: profile.escola,
-            serie: profile.serie,
-            cidade: profile.cidade,
-            metaEnem: profile.metaEnem,
-            biografia: profile.biografia,
-            notificacoes: profile.configuracoes.notificacoes,
-            privacidade: profile.configuracoes.privacidade,
-            tema: profile.configuracoes.tema,
-            medalhas: profile.estatisticas.medalhas,
-          },
         })
         .eq('id', user?.id);
 
