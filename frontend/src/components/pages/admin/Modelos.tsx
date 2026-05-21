@@ -50,8 +50,9 @@ interface ApiKeyTestResult {
 const PIPELINE_TASKS = [
   { id: 'fase1_proativa', nome: 'Fase 1: Repertório Proativo', tipo: 'rag' },
   { id: 'correcao_c1', nome: 'C1: Norma Culta', tipo: 'correcao' },
+  { id: 'correcao_c2', nome: 'C2: Compreensão do Tema', tipo: 'correcao' },
+  { id: 'correcao_c3', nome: 'C3: Repertório Sociocultural', tipo: 'correcao' },
   { id: 'correcao_c4', nome: 'C4: Coesão e Coerência', tipo: 'correcao' },
-  { id: 'correcao_c2_c3', nome: 'C2/C3: Tema e Argumentação', tipo: 'correcao' },
   { id: 'correcao_c5', nome: 'C5: Proposta de Intervenção', tipo: 'correcao' },
   { id: 'sintese_final', nome: 'Síntese Final', tipo: 'sintese' },
   { id: 'fase3_reativa', nome: 'Fase 3: Busca Reativa', tipo: 'rag' },
@@ -457,7 +458,7 @@ const ModelosPage: React.FC = () => {
                             <p className="text-sm text-gray-500">{key.descricao}</p>
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-mono">
-                                {showApiKey[key.id] ? key.api_key : '••••••••••••••••'}
+                                {showApiKey[key.id] ? key.api_key : '••••••••••••••••••'}
                               </span>
                               <Button
                                 variant="ghost"

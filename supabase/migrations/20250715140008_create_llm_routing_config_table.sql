@@ -1,5 +1,5 @@
 -- Cria a tabela para configurar o roteamento inteligente de LLMs por tarefa.
-CREATE TABLE llm_routing_config (
+CREATE TABLE IF NOT EXISTS llm_routing_config (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   task_name TEXT NOT NULL UNIQUE, -- Ex: 'analyze_c1', 'proactive_repertoire', 'synthesis'
   primary_model TEXT NOT NULL,

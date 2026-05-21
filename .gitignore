@@ -82,6 +82,14 @@ jspm_packages/
 .env
 .env.test
 
+# Deno (cache local de testes Edge Functions)
+.deno/
+deno.lock
+
+# Supabase CLI local state
+.supabase/
+db_push_debug.txt
+
 # Stores VSCode versions used for testing VSCode extensions
 .vscode-test
 

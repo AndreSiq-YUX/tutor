@@ -253,26 +253,106 @@ async function generateResponseWithLLM(
 
     if (promptError) throw new Error(`Erro ao buscar prompt: ${promptError.message}`);
 
-    const { data: routingData, error: routingError } = await supabase
-      .from('llm_routing_profiles')
-      .select('model_id')
-      .eq('task_id', 'ia_chat')
-      .eq('ativo', true)
-      .single();
+    // NOVO: Buscar roteamento via RPC e resolver endpoint/chaves (primário e fallback)
+    const { data: routingConfig, error: routingError } = await supabase
+      .rpc('get_task_routing', { p_task_id: 'ia_chat' }) as unknown as { data: any[]; error: any };
 
-    if (routingError) throw new Error(`Erro ao buscar modelo: ${routingError.message}`);
+    if (routingError) throw new Error(`Erro ao buscar roteamento: ${routingError.message}`);
 
-    modelUsed = routingData.model_id; // ← NOVO: Capturar modelo usado
+    let route: any = routingConfig?.[0] || {};
+    // Coalescer campos vindos de versões diferentes
+    const coalesce = (cfg: any) => {
+      const c: any = { ...(cfg || {}) };
+      if (c.task_name && !c.task_id) c.task_id = c.task_name;
+      if (c.model_id && !c.model_slug) c.model_slug = c.model_id;
+      if (c.primary_model_slug && !c.model_slug) c.model_slug = c.primary_model_slug;
+      if (c.primary_nome_modelo && !c.nome_modelo) c.nome_modelo = c.primary_nome_modelo;
+      if (c.primary_api_key_id && !c.api_key_id) c.api_key_id = c.primary_api_key_id;
+      if (c.primary_api_key_name && !c.api_key_name) c.api_key_name = c.primary_api_key_name;
+      if (c.primary_api_endpoint && !c.api_endpoint) c.api_endpoint = c.primary_api_endpoint;
+      if (c.primary_provider && !c.provider) c.provider = c.primary_provider;
+      return c;
+    };
+    route = coalesce(route);
 
-    // 2. Buscar chave da API
-    const { data: apiKeyData, error: apiKeyError } = await supabase
-      .from('api_keys_config')
-      .select('api_key')
-      .eq('servico', 'openrouter')
-      .eq('ativo', true)
-      .single();
+    const inferEndpointByModelSlugOrProvider = (modelSlug?: string, provider?: string) => {
+      const p = String(provider || '').toLowerCase();
+      const m = String(modelSlug || '').toLowerCase();
+      if (p.includes('openai') || m.startsWith('openai/') || m.startsWith('gpt-') || m.includes('gpt-5')) {
+        return 'https://api.openai.com/v1/chat/completions';
+      }
+      return 'https://openrouter.ai/api/v1/chat/completions';
+    };
 
-    if (apiKeyError) throw new Error(`Erro ao buscar API key: ${apiKeyError.message}`);
+    const resolveApiKey = async (id?: any, name?: any) => {
+      if (id) {
+        const { data } = await supabase
+          .from('api_keys_config')
+          .select('api_key, servico')
+          .eq('id', id)
+          .maybeSingle();
+        if (data?.api_key) return data;
+      }
+      if (name) {
+        const { data } = await supabase
+          .from('api_keys_config')
+          .select('api_key, servico')
+          .eq('nome', name)
+          .eq('ativo', true)
+          .maybeSingle();
+        if (data?.api_key) return data;
+      }
+      return null;
+    };
+
+    // Resolver configuração primária
+    let apiEndpoint = route.api_endpoint || inferEndpointByModelSlugOrProvider(route.model_slug, route.provider);
+    let apiKeyObj: any = null;
+    if (route.api_key_id || route.api_key_name) {
+      apiKeyObj = await resolveApiKey(route.api_key_id, route.api_key_name);
+    }
+    if (!apiKeyObj?.api_key) {
+      const providerInf = apiEndpoint.includes('openai') ? 'openai' : 'openrouter';
+      const { data } = await supabase
+        .from('api_keys_config')
+        .select('api_key')
+        .eq('servico', providerInf)
+        .eq('ativo', true)
+        .maybeSingle();
+      apiKeyObj = { api_key: data?.api_key, servico: providerInf };
+    }
+    const apiKey = apiKeyObj?.api_key;
+    if (!apiKey) throw new Error('Erro ao buscar API key: nenhuma chave ativa encontrada');
+
+    let modelSlug = String(route.model_slug || 'gpt-4');
+    modelUsed = route.nome_modelo || modelSlug;
+
+    // Resolver fallback
+    const fb: any = {
+      model_slug: route.fallback_model_slug || route.fallback_model_id,
+      nome_modelo: route.fallback_nome_modelo || route.fallback_model_name,
+      api_key_id: route.fallback_api_key_id,
+      api_key_name: route.fallback_api_key_name,
+      api_endpoint: route.fallback_api_endpoint,
+      provider: route.fallback_provider
+    };
+    let fallbackReady = !!fb.model_slug;
+    if (fallbackReady && !fb.api_endpoint) fb.api_endpoint = inferEndpointByModelSlugOrProvider(fb.model_slug, fb.provider);
+    let fbKeyObj: any = null;
+    if (fallbackReady && (fb.api_key_id || fb.api_key_name)) {
+      fbKeyObj = await resolveApiKey(fb.api_key_id, fb.api_key_name);
+    }
+    if (fallbackReady && !fbKeyObj?.api_key) {
+      const provInf2 = String(fb.api_endpoint || '').includes('openai') ? 'openai' : 'openrouter';
+      const { data } = await supabase
+        .from('api_keys_config')
+        .select('api_key')
+        .eq('servico', provInf2)
+        .eq('ativo', true)
+        .maybeSingle();
+      fbKeyObj = { api_key: data?.api_key, servico: provInf2 };
+    }
+    const fallbackApiKey = fbKeyObj?.api_key;
 
     // 3. Construir prompt do sistema
     let systemPrompt = promptData.prompt_template || `Você é um tutor virtual especializado em redação ENEM. Seja didático, motivador e preciso.
@@ -302,59 +382,112 @@ COMO RESPONDER:
 
     console.log(`📝 [CHAT-TRACKING] Enviando para LLM: ${messages.length} mensagens`);
 
-    // ← NOVO: Preparar dados para tracking
-    const requestId = `chat-${userId}-${Date.now()}`;
+    // 5. Chamada ao provedor (primário com fallback técnico e funcional)
+    const endpoint = String(apiEndpoint);
+    const requestModel = (endpoint.includes('openai') && String(modelSlug).startsWith('openai/'))
+      ? String(modelSlug).split('/').pop()
+      : String(modelSlug);
 
-    // 5. Chamar OpenRouter
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    let response = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKeyData.api_key}`,
+        'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: modelUsed,
+        model: requestModel,
         messages: messages,
         max_tokens: 1000,
         temperature: 0.7
       })
     });
 
-    const responseTime = Date.now() - startTime;
+    let responseTime = Date.now() - startTime;
+    let data: any = null;
 
     if (!response.ok) {
-      const errorText = await response.text();
-      const error = `OpenRouter API error: ${response.status} - ${errorText}`;
-      
-      // ← NOVO: Registrar erro
-      await tracker.logTutorChatUsage(
-        userId, 
-        'session-temp', 
-        modelUsed, 
-        0, 0, 0, 
-        !!ragContext, false, [], 
-        undefined, false, error
-      );
-      
-      throw new Error(error);
-    }
+      // Tentar fallback técnico
+      if (fallbackReady && fallbackApiKey && fb.api_endpoint && fb.model_slug) {
+        console.warn(`🔄 [CHAT] Erro primário ${response.status}. Tentando fallback...`);
+        const fbEndpoint = String(fb.api_endpoint);
+        const fbModelToSend = (fbEndpoint.includes('openai') && String(fb.model_slug).includes('/'))
+          ? String(fb.model_slug).split('/').pop()
+          : String(fb.model_slug);
+        const fbResp = await fetch(fbEndpoint, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${fallbackApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ model: fbModelToSend, messages, max_tokens: 1000, temperature: 0.7 })
+        });
+        responseTime = Date.now() - startTime;
+        if (fbResp.ok) {
+          data = await fbResp.json();
+          modelUsed = fb.nome_modelo || fb.model_slug;
+        } else {
+          const errText = await fbResp.text();
+          const error = `Fallback API error: ${fbResp.status} - ${errText}`;
+          await tracker.logTutorChatUsage(
+            userId, 
+            'session-temp', 
+            modelUsed, 
+            0, 0, 0, 
+            !!ragContext, false, [], 
+            undefined, false, error
+          );
+          throw new Error(error);
+        }
+      } else {
+        const errorText = await response.text();
+        const error = `OpenRouter/OpenAI API error: ${response.status} - ${errorText}`;
+        await tracker.logTutorChatUsage(
+          userId, 
+          'session-temp', 
+          modelUsed, 
+          0, 0, 0, 
+          !!ragContext, false, [], 
+          undefined, false, error
+        );
+        throw new Error(error);
+      }
+    } else {
+      data = await response.json();
+      // Fallback funcional (resposta vazia)
+      const hasContent = !!(data?.choices?.[0]?.message?.content);
+      if (!hasContent && fallbackReady && fallbackApiKey && fb.api_endpoint && fb.model_slug) {
+        console.warn('🔄 [CHAT] Resposta vazia. Tentando fallback funcional...');
+        const fbEndpoint = String(fb.api_endpoint);
+        const fbModelToSend = (fbEndpoint.includes('openai') && String(fb.model_slug).includes('/'))
+          ? String(fb.model_slug).split('/').pop()
+          : String(fb.model_slug);
+        const fbResp = await fetch(fbEndpoint, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${fallbackApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ model: fbModelToSend, messages, max_tokens: 1000, temperature: 0.7 })
+        });
+        responseTime = Date.now() - startTime;
+        if (fbResp.ok) {
+          data = await fbResp.json();
+          modelUsed = fb.nome_modelo || fb.model_slug;
+        }
+      }
 
-    const data = await response.json();
-    
-    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
-      const error = 'Resposta inválida da API';
-      
-      // ← NOVO: Registrar erro
-      await tracker.logTutorChatUsage(
-        userId, 
-        'session-temp', 
-        modelUsed, 
-        0, 0, 0, 
-        !!ragContext, false, [], 
-        undefined, false, error
-      );
-      
-      throw new Error(error);
+      if (!data?.choices || !data?.choices[0] || !data?.choices[0]?.message) {
+        const error = 'Resposta inválida da API';
+        await tracker.logTutorChatUsage(
+          userId, 
+          'session-temp', 
+          modelUsed, 
+          0, 0, 0, 
+          !!ragContext, false, [], 
+          undefined, false, error
+        );
+        throw new Error(error);
+      }
     }
 
     const aiResponse = data.choices[0].message.content;
@@ -403,7 +536,7 @@ COMO RESPONDER:
     console.error('Erro ao gerar resposta:', error);
     
     // ← NOVO: Registrar erro se ainda não foi registrado
-    if (!error.message.includes('OpenRouter API error') && !error.message.includes('Resposta inválida')) {
+    if (!error.message.includes('API error') && !error.message.includes('Resposta inválida')) {
       await tracker.logTutorChatUsage(
         userId, 
         sessionId || 'session-error', 

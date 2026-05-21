@@ -34,7 +34,7 @@ BEGIN
     rag.content,
     rag.content_type,
     rag.competencia,
-    rag.tema,
+    rag.metadata->>'tema' as tema,
     (1 - (rag.embedding <=> query_embedding)) as similarity,
     CASE 
       WHEN include_metadata THEN rag.metadata 
@@ -54,6 +54,6 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION search_rag_documents IS 'Busca documentos por similaridade usando embeddings. Versão corrigida para lidar com filtros de array vazios.';
+COMMENT ON FUNCTION search_rag_documents(vector, float, int, text[], text[], boolean) IS 'Busca documentos por similaridade usando embeddings. Versão corrigida para lidar com filtros de array vazios.';
 
 SELECT 'Migração para corrigir a função search_rag_documents concluída com sucesso!' as status;

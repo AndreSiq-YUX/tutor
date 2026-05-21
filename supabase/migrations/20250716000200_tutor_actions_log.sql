@@ -5,7 +5,7 @@
 -- Criar tabela tutor_actions_log
 CREATE TABLE IF NOT EXISTS tutor_actions_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   session_id TEXT, -- ID da sessão de chat
   action_type TEXT NOT NULL CHECK (action_type IN (
     'trigger_essay_correction',
@@ -104,5 +104,5 @@ COMMENT ON COLUMN tutor_actions_log.action_type IS 'Tipo de ação executada pel
 COMMENT ON COLUMN tutor_actions_log.action_data IS 'Dados específicos da ação executada (JSON)';
 COMMENT ON COLUMN tutor_actions_log.context_used IS 'Contextos utilizados na execução da ação';
 COMMENT ON COLUMN tutor_actions_log.user_feedback IS 'Avaliação do usuário sobre a ação (1-5)';
-COMMENT ON FUNCTION get_tutor_action_metrics IS 'Calcula métricas de performance das ações do tutor';
-COMMENT ON FUNCTION cleanup_old_tutor_actions IS 'Remove logs de ações antigas (>90 dias)';
+COMMENT ON FUNCTION get_tutor_action_metrics(UUID, TEXT, INTEGER) IS 'Calcula métricas de performance das ações do tutor';
+COMMENT ON FUNCTION cleanup_old_tutor_actions() IS 'Remove logs de ações antigas (>90 dias)';

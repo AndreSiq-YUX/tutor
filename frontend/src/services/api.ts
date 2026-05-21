@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { supabase } from './supabase';
 import { calculateCostMetrics, getAllModelsWithCosts, calculateCorrectionCost } from './costCalculator';
 
@@ -111,11 +112,11 @@ class ApiService {
         }, 5000); // 5 segundos de timeout
         
         // Testar conectividade simples
-        fetch('https://ktkbqhrddoxbiufcyahi.supabase.co/rest/v1/', { 
+        fetch(`${env.supabaseUrl}/rest/v1/`, {
           method: 'HEAD',
           headers: {
-            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt0a2JxaHJkZG94Yml1ZmN5YWhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDk5NjQ0NTksImV4cCI6MjA2NTU0MDQ1OX0.vpnF5g6dFtZyHeyaQiAX_F1qJht90_T99LY8_2_tEi8'
-          }
+            apikey: env.supabaseAnonKey,
+          },
         })
         .then(() => {
           clearTimeout(timeout);

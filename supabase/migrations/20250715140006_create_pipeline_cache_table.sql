@@ -1,5 +1,5 @@
 -- Cria a tabela para o cache semântico dos resultados dos passos da pipeline.
-CREATE TABLE pipeline_cache (
+CREATE TABLE IF NOT EXISTS pipeline_cache (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   content_hash TEXT NOT NULL, -- hash da redação + passo
   step_name TEXT NOT NULL,

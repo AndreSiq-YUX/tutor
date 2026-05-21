@@ -67,7 +67,9 @@ import {
   getPromptTests,
   type Prompt as PromptType,
   type PromptHistorico,
-  type PromptTest
+  type PromptTest,
+  getModelConfigs,
+  type ModelConfig as RoutingModelConfig
 } from '../../../services/api';
 
 export function EditorPrompts() {
@@ -188,7 +190,7 @@ export function EditorPrompts() {
       prompt_id: promptSelecionado.id,
       entrada: entradaTeste,
       saida: '',
-      modelo_usado: promptSelecionado.modelo_recomendado,
+      modelo_usado: modeloEfetivo || 'não configurado',
       tempo_execucao: 0,
       custo_estimado: 0,
       qualidade_score: 0,
@@ -203,7 +205,7 @@ export function EditorPrompts() {
         prompt_id: promptSelecionado.id,
         entrada: entradaTeste,
         saida: 'Exemplo de resposta do modelo para o prompt testado. A análise foi executada com sucesso e retornou os resultados esperados.',
-        modelo_usado: promptSelecionado.modelo_recomendado,
+        modelo_usado: modeloEfetivo || 'não configurado',
         tempo_execucao: 2400,
         custo_estimado: 0.045,
         qualidade_score: 92.5,
@@ -666,7 +668,7 @@ export function EditorPrompts() {
                         </div>
                         <div>
                           <p className="font-medium">Modelo:</p>
-                          <p className="text-muted-foreground">{promptSelecionado.modelo_recomendado}</p>
+                          <p className="text-muted-foreground">{modeloEfetivo || 'Modelo precisa ser configurado'}</p>
                         </div>
                         <div>
                           <p className="font-medium">Versão:</p>
@@ -734,4 +736,4 @@ export function EditorPrompts() {
       </Dialog>
     </div>
   );
-} 
+}

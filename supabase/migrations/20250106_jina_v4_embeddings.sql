@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS idx_rag_knowledge_base_chunks
 ON rag_knowledge_base(chunk_index, chunk_count);
 
 -- 5. Atualizar função de busca RAG para suportar diferentes dimensões
-DROP FUNCTION IF EXISTS search_rag_documents;
+DROP FUNCTION IF EXISTS search_rag_documents(vector, float, int, text[], text[], boolean);
 CREATE OR REPLACE FUNCTION search_rag_documents(
   query_embedding vector,
   similarity_threshold float DEFAULT 0.7,
@@ -56,7 +56,7 @@ BEGIN
     rag.content,
     rag.content_type,
     rag.competencia,
-    rag.tema,
+    rag.metadata->>'tema' as tema,
     (1 - (rag.embedding <=> query_embedding)) as similarity,
     CASE 
       WHEN include_metadata THEN rag.metadata 
@@ -112,7 +112,7 @@ BEGIN
     rag.content,
     rag.content_type,
     rag.competencia,
-    rag.tema,
+    rag.metadata->>'tema' as tema,
     (1 - (rag.embedding <=> query_embedding)) as similarity,
     ts_rank(to_tsvector('portuguese', rag.content), plainto_tsquery('portuguese', query_text)) as text_score,
     (1 - (rag.embedding <=> query_embedding)) as embedding_score,
@@ -158,11 +158,11 @@ BEGIN
   RETURN QUERY
   SELECT 
     min(rag.id)::text as id,
-    rag.titulo,
+    rag.title,
     string_agg(rag.content, ' ' ORDER BY rag.chunk_index) as full_content,
     min(rag.content_type) as content_type,
     min(rag.competencia) as competencia,
-    min(rag.tema) as tema,
+    min(rag.metadata->>'tema') as tema,
     jsonb_agg(
       jsonb_build_object(
         'index', rag.chunk_index,
@@ -174,9 +174,9 @@ BEGIN
     max(rag.chunk_count) as total_chunks,
     min(rag.metadata) as metadata
   FROM rag_knowledge_base rag
-  WHERE rag.titulo = document_title 
+  WHERE rag.title = document_title 
     AND rag.content_type = p_content_type
-  GROUP BY rag.titulo;
+  GROUP BY rag.title;
 END;
 $$;
 
@@ -198,7 +198,7 @@ BEGIN
   SELECT 
     rag.embedding_model,
     rag.embedding_dimensions,
-    COUNT(DISTINCT rag.titulo) as total_documents,
+    COUNT(DISTINCT rag.title) as total_documents,
     COUNT(*) as total_chunks,
     AVG(rag.chunk_count) as avg_chunks_per_document,
     jsonb_agg(DISTINCT rag.content_type) as content_types,
@@ -210,7 +210,7 @@ END;
 $$;
 
 -- 9. Criar função para limpeza de embeddings antigos
-DROP FUNCTION IF EXISTS cleanup_old_embeddings;
+DROP FUNCTION IF EXISTS cleanup_old_embeddings(integer, text[]);
 CREATE OR REPLACE FUNCTION cleanup_old_embeddings(
   older_than_days integer DEFAULT 30,
   keep_embedding_models text[] DEFAULT '{"jina-embeddings-v3"}'
@@ -257,18 +257,18 @@ COMMENT ON COLUMN rag_knowledge_base.late_chunking IS 'Se foi usado late chunkin
 COMMENT ON COLUMN rag_knowledge_base.chunk_index IS 'Índice do chunk dentro do documento (começa em 0)';
 COMMENT ON COLUMN rag_knowledge_base.chunk_count IS 'Total de chunks do documento';
 
-COMMENT ON FUNCTION search_rag_documents IS 'Busca documentos por similaridade usando embeddings';
-COMMENT ON FUNCTION hybrid_search_rag_documents IS 'Busca híbrida combinando texto e embeddings';
-COMMENT ON FUNCTION group_document_chunks IS 'Agrupa chunks do mesmo documento';
-COMMENT ON FUNCTION get_embedding_statistics IS 'Retorna estatísticas dos embeddings armazenados';
-COMMENT ON FUNCTION cleanup_old_embeddings IS 'Remove embeddings antigos para liberar espaço';
+COMMENT ON FUNCTION search_rag_documents(vector, float, int, text[], text[], boolean) IS 'Busca documentos por similaridade usando embeddings';
+COMMENT ON FUNCTION hybrid_search_rag_documents(text, vector, float, float, float, int, text[], text[]) IS 'Busca híbrida combinando texto e embeddings';
+COMMENT ON FUNCTION group_document_chunks(text, text) IS 'Agrupa chunks do mesmo documento';
+COMMENT ON FUNCTION get_embedding_statistics() IS 'Retorna estatísticas dos embeddings armazenados';
+COMMENT ON FUNCTION cleanup_old_embeddings(integer, text[]) IS 'Remove embeddings antigos para liberar espaço';
 
 -- 12. Índices adicionais para performance
-CREATE INDEX IF NOT EXISTS idx_rag_knowledge_base_titulo_content_type 
-ON rag_knowledge_base(titulo, content_type);
+CREATE INDEX IF NOT EXISTS idx_rag_knowledge_base_title_content_type 
+ON rag_knowledge_base(title, content_type);
 
 CREATE INDEX IF NOT EXISTS idx_rag_knowledge_base_competencia_tema 
-ON rag_knowledge_base(competencia, tema);
+ON rag_knowledge_base(competencia, (metadata->>'tema'));
 
 CREATE INDEX IF NOT EXISTS idx_rag_knowledge_base_upload_date 
 ON rag_knowledge_base(upload_date);
@@ -289,4 +289,4 @@ CREATE TRIGGER update_rag_knowledge_base_updated_at
     EXECUTE FUNCTION update_updated_at_column();
 
 -- Finalizar migração
-SELECT 'Migração Jina v4 Embeddings concluída com sucesso!' as status; 
+SELECT 'Migração Jina v4 Embeddings concluída com sucesso!' as status;

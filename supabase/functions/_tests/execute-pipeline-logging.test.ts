@@ -26,39 +26,74 @@ function restoreConsole() {
 const mockSupabaseClient = {
   from: (table: string) => ({
     select: (columns: string) => ({
-      eq: (column: string, value: any) => ({
-        single: () => {
-          if (table === 'essays') {
-            return {
-              data: {
-                id: 'test-essay-id',
-                tema: 'Tema de teste para logging',
-                texto: 'Texto da redação de teste com conteúdo suficiente para análise',
-                user_id: 'test-user-id',
-                status: 'pendente'
-              },
-              error: null
+      eq: (column: string, value: any) => {
+        // Suportar encadeamento de múltiplos .eq() antes de single()
+        const chained = {
+          eq: (column2: string, value2: any) => ({
+            single: () => {
+              if (table === 'essays') {
+                return {
+                  data: {
+                    id: 'test-essay-id',
+                    tema: 'Tema de teste para logging',
+                    texto: 'Texto da redação de teste com conteúdo suficiente para análise',
+                    user_id: 'test-user-id',
+                    status: 'pendente'
+                  },
+                  error: null
+                }
+              }
+              if (table === 'llm_prompts') {
+                return {
+                  data: {
+                    id: 'test-prompt-id',
+                    task_id: value, // manter compatível com primeiro filtro
+                    prompt_template: 'Analise a redação: {redacao} com tema: {tema}',
+                    parametros: {
+                      temperatura: 0.3,
+                      max_tokens: 1000
+                    },
+                    status: 'ativo'
+                  },
+                  error: null
+                }
+              }
+              return { data: null, error: null }
             }
-          }
-          if (table === 'llm_prompts') {
-            return {
-              data: {
-                id: 'test-prompt-id',
-                task_id: value,
-                prompt_template: 'Analise a redação: {redacao} com tema: {tema}',
-                parametros: {
-                  temperatura: 0.3,
-                  max_tokens: 1000
+          }),
+          single: () => {
+            if (table === 'essays') {
+              return {
+                data: {
+                  id: 'test-essay-id',
+                  tema: 'Tema de teste para logging',
+                  texto: 'Texto da redação de teste com conteúdo suficiente para análise',
+                  user_id: 'test-user-id',
+                  status: 'pendente'
                 },
-                status: 'ativo'
-              },
-              error: null
+                error: null
+              }
             }
+            if (table === 'llm_prompts') {
+              return {
+                data: {
+                  id: 'test-prompt-id',
+                  task_id: value,
+                  prompt_template: 'Analise a redação: {redacao} com tema: {tema}',
+                  parametros: {
+                    temperatura: 0.3,
+                    max_tokens: 1000
+                  },
+                  status: 'ativo'
+                },
+                error: null
+              }
+            }
+            return { data: null, error: null }
           }
-          return { data: null, error: null }
         }
-      }),
-      order: () => ({ data: [], error: null })
+        return chained
+      }
     }),
     insert: (data: any) => ({ data, error: null }),
     update: (data: any) => ({
@@ -142,7 +177,8 @@ async function simulateExecutePipeline(req: Request): Promise<Response> {
     // Configurações das competências
     const competenciasConfig = [
       { competencia: 'C1', taskId: 'correcao_c1' },
-      { competencia: 'C2', taskId: 'correcao_c2_c3' }
+      { competencia: 'C2', taskId: 'correcao_c2' },
+      { competencia: 'C3', taskId: 'correcao_c3' }
     ]
 
     const resultados: any[] = []

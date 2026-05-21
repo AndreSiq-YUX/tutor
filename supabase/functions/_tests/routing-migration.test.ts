@@ -210,7 +210,7 @@ Deno.test("Migration: deve validar constraints da tabela", () => {
   
   // Simular validação da constraint
   const isValidConfig = (config: any) => {
-    return config.model_slug && config.model_slug.length > 0;
+    return typeof config.model_slug === 'string' && config.model_slug.length > 0;
   };
   
   assertEquals(isValidConfig(validConfig), true);

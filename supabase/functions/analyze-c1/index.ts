@@ -32,15 +32,76 @@ serve(async (req) => {
     
     if (promptError) throw new Error(`Erro ao buscar prompt: ${promptError.message}`);
 
-    // 2. Buscar chave da API
-    const { data: apiKeyData, error: apiKeyError } = await supabaseClient
-        .from('api_keys_config')
-        .select('api_key')
-        .eq('servico', 'openrouter')
-        .eq('ativo', true)
-        .single();
-    
-    if (apiKeyError) throw new Error(`Erro ao buscar API key: ${apiKeyError.message}`);
+    // 2. Usar roteamento (get_task_routing) como fonte de verdade para modelo e chave.
+    // Se o RPC não retornar dados, caímos no comportamento anterior baseado em promptData.
+    let modelSlug = (promptData.modelo_recomendado || '').toString()
+    let apiKey: string | null = null
+    let apiEndpoint = 'https://openrouter.ai/api/v1/chat/completions'
+    try {
+      const { data: routingData, error: routingError } = await supabaseClient
+        .rpc('get_task_routing', { p_task_id: 'correcao_c1' }) as unknown as { data: any[]; error: any }
+
+      if (!routingError && routingData && routingData.length > 0) {
+        const route = routingData[0]
+        if (route.model_slug) modelSlug = String(route.model_slug)
+        // If RPC provides an api_key_id or api_key_name resolve it
+        if (route.api_key_id) {
+          const { data: ak, error: akError } = await supabaseClient
+            .from('api_keys_config')
+            .select('api_key, servico')
+            .eq('id', route.api_key_id)
+            .maybeSingle()
+          if (!akError && ak?.api_key) apiKey = ak.api_key
+          if (!apiEndpoint && ak?.servico === 'openai') apiEndpoint = 'https://api.openai.com/v1/chat/completions'
+        } else if (route.api_key_name) {
+          const { data: ak2, error: ak2Error } = await supabaseClient
+            .from('api_keys_config')
+            .select('api_key, servico')
+            .eq('nome', route.api_key_name)
+            .eq('ativo', true)
+            .maybeSingle()
+          if (!ak2Error && ak2?.api_key) apiKey = ak2.api_key
+          if (!apiEndpoint && ak2?.servico === 'openai') apiEndpoint = 'https://api.openai.com/v1/chat/completions'
+        }
+        // If route specifies an api_endpoint explicitly, respect it
+        if (route.api_endpoint) {
+          apiEndpoint = String(route.api_endpoint)
+        } else if (route.provider) {
+          // infer by provider if provided by RPC
+          if (String(route.provider).toLowerCase().includes('openai')) apiEndpoint = 'https://api.openai.com/v1/chat/completions'
+          if (String(route.provider).toLowerCase().includes('google')) apiEndpoint = 'https://generativelanguage.googleapis.com/v1beta/models'
+          if (String(route.provider).toLowerCase().includes('openrouter')) apiEndpoint = 'https://openrouter.ai/api/v1/chat/completions'
+        }
+      }
+    } catch (e) {
+      console.warn('[analyze-c1] Erro ao obter roteamento via RPC, usando modelo do prompt:', e.message)
+    }
+
+    // Se ainda não resolvemos apiKey, buscar por provedor inferido a partir do modelSlug
+    if (!apiKey) {
+      const modelLower = modelSlug.toLowerCase()
+      const provider = (modelLower.startsWith('openai/') || modelLower.startsWith('gpt-') || modelLower.includes('gpt-5')) ? 'openai' : 'openrouter'
+      {
+        const { data, error } = await supabaseClient
+          .from('api_keys_config')
+          .select('api_key')
+          .eq('servico', provider)
+          .eq('ativo', true)
+          .maybeSingle();
+        if (!error && data?.api_key) apiKey = data.api_key
+      }
+      if (!apiKey) {
+        const { data, error } = await supabaseClient
+          .from('api_keys_config')
+          .select('api_key')
+          .eq('servico', 'openrouter')
+          .eq('ativo', true)
+          .maybeSingle();
+        if (data?.api_key) apiKey = data.api_key
+      }
+    }
+
+    if (!apiKey) throw new Error('Erro ao buscar API key: nenhuma chave ativa encontrada')
 
     // --- LÓGICA DE CACHE ---
     const content_hash = await createHash(redacao);
@@ -85,28 +146,65 @@ serve(async (req) => {
 
     // 5. Chamar LLM com parâmetros do banco
     const parametros = promptData.parametros || {};
-    const llmResponse = await fetch(OPENROUTER_API_URL, {
-        method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${apiKeyData.api_key}`,
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://tutor1000.com.br',
-            'X-Title': 'Tutor1000 C1 Analysis'
-        },
-        body: JSON.stringify({ 
-          model: promptData.modelo_recomendado, 
-          messages: [{ role: 'user', content: prompt }],
-          temperature: parametros.temperatura || 0.3,
-          max_tokens: parametros.max_tokens || 1500,
-          top_p: parametros.top_p || 0.9,
-          frequency_penalty: parametros.frequency_penalty || 0.1,
-          presence_penalty: parametros.presence_penalty || 0.1
-        })
-    });
+
+    // Determinar provider/model baseado em modelSlug (obtido via roteamento)
+    const modelLower = String(modelSlug || '').toLowerCase();
+    const provider = (modelLower.startsWith('openai/') || modelLower.startsWith('gpt-') || modelLower.includes('gpt-5')) ? 'openai' : 'openrouter';
+
+    // Normalizar qual modelo enviar ao provedor:
+    // - Para chamadas diretas à OpenAI enviamos apenas o slug (sem prefixo 'openai/'), ex: 'gpt-4o-3'
+    // - Para gateways (OpenRouter) mantemos o modelSlug como está (ex: 'openai/gpt-4o-3' ou 'deepseek/...').
+    const modelToSend = (String(apiEndpoint || '').includes('openai') && String(modelSlug || '').startsWith('openai/'))
+      ? String(modelSlug).split('/').pop()
+      : modelSlug;
+
+    const useMaxCompletion = provider === 'openai' || modelLower.includes('gpt-5');
+
+    const bodyPayload: any = {
+      model: modelToSend,
+      messages: [{ role: 'user', content: prompt }],
+      top_p: parametros.top_p || 0.9,
+      frequency_penalty: parametros.frequency_penalty || 0.1,
+      presence_penalty: parametros.presence_penalty || 0.1
+    }
+
+    // Alguns modelos não aceitam temperature personalizado (mantemos heurística simples)
+    if (!(modelLower.includes('o1') || modelLower.includes('o3') || modelLower.includes('o4') || modelLower.includes('gpt-5'))) {
+      bodyPayload.temperature = parametros.temperatura || 0.3
+    }
+    if (useMaxCompletion) {
+      bodyPayload.max_completion_tokens = parametros.max_tokens || 1500
+    } else {
+      bodyPayload.max_tokens = parametros.max_tokens || 1500
+    }
+
+    // DEBUG: logar endpoint, modelo e payload parcial antes da chamada para ajudar a diagnosticar erros de integração
+    try {
+      console.log(`[DEBUG][analyze-c1] apiEndpoint=${apiEndpoint} model=${bodyPayload.model} apiKeyPresent=${!!apiKey}`)
+      // evitar vazar chave completa nos logs — apenas mostrar primeiro/últimos 6 chars se disponível
+      if (apiKey) {
+        console.log(`[DEBUG][analyze-c1] apiKeyPreview=${apiKey.slice(0,6)}...${apiKey.slice(-6)}`)
+      }
+      console.log(`[DEBUG][analyze-c1] bodyPayload(sample)=${JSON.stringify(bodyPayload).slice(0,800)}`)
+    } catch (e) {
+      console.warn('[DEBUG][analyze-c1] Falha ao serializar payload para log:', String(e))
+    }
+
+    const llmResponse = await fetch(apiEndpoint, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://tutor1000.com.br',
+        'X-Title': 'Tutor1000 C1 Analysis'
+      },
+      body: JSON.stringify(bodyPayload)
+    })
 
     if (!llmResponse.ok) {
-        const errorBody = await llmResponse.text();
-        throw new Error(`Erro na chamada da LLM: ${llmResponse.status} ${errorBody}`);
+      const errorBody = await llmResponse.text();
+      console.error('[DEBUG][analyze-c1] response-not-ok status=', llmResponse.status, 'body=', errorBody)
+      throw new Error(`Erro na chamada da LLM: ${llmResponse.status} ${errorBody}`);
     }
 
     const llmResult = await llmResponse.json();

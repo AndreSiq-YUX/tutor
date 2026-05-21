@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS llm_prompt_tests (
 CREATE TABLE IF NOT EXISTS llm_prompt_metrics (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     prompt_id UUID NOT NULL REFERENCES llm_prompts(id) ON DELETE CASCADE,
-    data_uso DATE NOT NULL DEFAULT CURRENT_DATE,
+    data_uso DATE DEFAULT CURRENT_DATE,
     total_usos INTEGER DEFAULT 0,
     total_sucessos INTEGER DEFAULT 0,
     tempo_medio_ms INTEGER DEFAULT 0,
@@ -96,6 +96,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- 7. Aplicar triggers
+DROP TRIGGER IF EXISTS update_llm_prompts_updated_at ON llm_prompts;
 CREATE TRIGGER update_llm_prompts_updated_at
     BEFORE UPDATE ON llm_prompts
     FOR EACH ROW
@@ -356,6 +357,16 @@ ARRAY['sintese', 'final', 'competencias'], false)
 
 ON CONFLICT (task_id) DO NOTHING;
 
+-- Garantir idempotência: adicionar coluna ausente antes de comentar
+ALTER TABLE llm_prompt_tests
+    ADD COLUMN IF NOT EXISTS qualidade_score DECIMAL(3,2);
+
+-- Garantir idempotência: coluna data_uso em métricas
+ALTER TABLE llm_prompt_metrics
+    ADD COLUMN IF NOT EXISTS data_uso DATE;
+ALTER TABLE llm_prompt_metrics
+    ALTER COLUMN data_uso SET DEFAULT CURRENT_DATE;
+
 -- 11. Comentários para documentação
 COMMENT ON TABLE llm_prompts IS 'Armazena todos os prompts do sistema com versionamento';
 COMMENT ON TABLE llm_prompt_history IS 'Histórico de alterações dos prompts';
@@ -366,4 +377,4 @@ COMMENT ON COLUMN llm_prompts.task_id IS 'Identificador único da tarefa na pipe
 COMMENT ON COLUMN llm_prompts.prompt_template IS 'Template do prompt com placeholders';
 COMMENT ON COLUMN llm_prompts.context_enabled IS 'Se deve incluir contexto RAG';
 COMMENT ON COLUMN llm_prompt_tests.qualidade_score IS 'Score de qualidade de 0 a 100';
-COMMENT ON COLUMN llm_prompt_metrics.data_uso IS 'Data de agregação das métricas'; 
+COMMENT ON COLUMN llm_prompt_metrics.data_uso IS 'Data de agregação das métricas';

@@ -5,7 +5,7 @@
 -- Criar tabela student_chat_summary
 CREATE TABLE IF NOT EXISTS student_chat_summary (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   summary_text TEXT,
   summary_embedding VECTOR(384), -- Jina v4 small embedding
   conversation_count INTEGER DEFAULT 0,
@@ -37,10 +37,24 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Trigger para atualizar timestamp
-CREATE TRIGGER trigger_update_student_chat_summary_updated_at
-  BEFORE UPDATE ON student_chat_summary
-  FOR EACH ROW
-  EXECUTE FUNCTION update_student_chat_summary_updated_at();
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE t.tgname = 'trigger_update_student_chat_summary_updated_at'
+      AND n.nspname = 'public'
+      AND c.relname = 'student_chat_summary'
+  ) THEN
+    CREATE TRIGGER trigger_update_student_chat_summary_updated_at
+      BEFORE UPDATE ON public.student_chat_summary
+      FOR EACH ROW
+      EXECUTE FUNCTION update_student_chat_summary_updated_at();
+  END IF;
+END;
+$$;
 
 -- Comentários para documentação
 COMMENT ON TABLE student_chat_summary IS 'Armazena resumos otimizados das conversas dos estudantes para contexto de curto prazo';

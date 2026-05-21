@@ -7,7 +7,7 @@ ALTER TABLE rag_knowledge_base
 ADD COLUMN IF NOT EXISTS file_path TEXT,
 ADD COLUMN IF NOT EXISTS file_size INTEGER,
 ADD COLUMN IF NOT EXISTS processing_status TEXT DEFAULT 'active' CHECK (processing_status IN ('active', 'inactive', 'reprocessing', 'error')),
-ADD COLUMN IF NOT EXISTS uploaded_by UUID REFERENCES users(id),
+ADD COLUMN IF NOT EXISTS uploaded_by UUID REFERENCES auth.users(id),
 ADD COLUMN IF NOT EXISTS upload_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 ADD COLUMN IF NOT EXISTS last_accessed TIMESTAMP WITH TIME ZONE,
 ADD COLUMN IF NOT EXISTS access_count INTEGER DEFAULT 0,
@@ -49,7 +49,7 @@ DECLARE
   doc_access_count INTEGER;
   doc_age_days INTEGER;
   avg_access_count NUMERIC;
-  quality_score NUMERIC;
+  v_quality_score NUMERIC;
 BEGIN
   -- Obter dados do documento
   SELECT 
@@ -71,21 +71,22 @@ BEGIN
     AND upload_date >= NOW() - INTERVAL '90 days';
   
   -- Calcular score baseado em acesso relativo e idade
-  quality_score := LEAST(1.0, GREATEST(0.0, 
+  v_quality_score := LEAST(1.0, GREATEST(0.0, 
     (doc_access_count::NUMERIC / NULLIF(avg_access_count, 0)) * 
     (1.0 - (doc_age_days::NUMERIC / 365.0) * 0.1) -- Penalidade por idade
   ));
   
   -- Atualizar o score no banco
   UPDATE rag_knowledge_base 
-  SET quality_score = quality_score 
+  SET quality_score = v_quality_score 
   WHERE id = p_document_id;
   
-  RETURN quality_score;
+  RETURN v_quality_score;
 END;
 $$ LANGUAGE plpgsql;
 
 -- Função para obter documentos por qualidade
+DROP FUNCTION IF EXISTS get_documents_by_quality(text, text, integer);
 CREATE OR REPLACE FUNCTION get_documents_by_quality(
   p_content_type TEXT DEFAULT NULL,
   p_competencia TEXT DEFAULT NULL,
@@ -126,6 +127,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Função para estatísticas da base RAG
+DROP FUNCTION IF EXISTS get_rag_statistics();
 CREATE OR REPLACE FUNCTION get_rag_statistics()
 RETURNS TABLE (
   total_documents BIGINT,
@@ -195,10 +197,24 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_rag_quality_score_update
-  AFTER UPDATE OF access_count ON rag_knowledge_base
-  FOR EACH ROW
-  EXECUTE FUNCTION trigger_update_quality_score();
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE t.tgname = 'trigger_rag_quality_score_update'
+      AND n.nspname = 'public'
+      AND c.relname = 'rag_knowledge_base'
+  ) THEN
+    CREATE TRIGGER trigger_rag_quality_score_update
+      AFTER UPDATE OF access_count ON public.rag_knowledge_base
+      FOR EACH ROW
+      EXECUTE FUNCTION trigger_update_quality_score();
+  END IF;
+END;
+$$;
 
 -- Comentários para documentação
 COMMENT ON COLUMN rag_knowledge_base.file_path IS 'Caminho do arquivo original no storage';
@@ -206,6 +222,7 @@ COMMENT ON COLUMN rag_knowledge_base.file_size IS 'Tamanho do arquivo original e
 COMMENT ON COLUMN rag_knowledge_base.processing_status IS 'Status de processamento do documento';
 COMMENT ON COLUMN rag_knowledge_base.uploaded_by IS 'Usuário que fez upload do documento';
 COMMENT ON COLUMN rag_knowledge_base.quality_score IS 'Score de qualidade baseado em uso e relevância (0.0-1.0)';
-COMMENT ON FUNCTION update_rag_access_stats IS 'Atualiza estatísticas de acesso de um documento';
-COMMENT ON FUNCTION calculate_quality_score IS 'Calcula score de qualidade baseado em uso e idade';
-COMMENT ON FUNCTION get_rag_statistics IS 'Retorna estatísticas completas da base RAG';
+COMMENT ON FUNCTION update_rag_access_stats(UUID) IS 'Atualiza estatísticas de acesso de um documento';
+COMMENT ON FUNCTION calculate_quality_score(UUID) IS 'Calcula score de qualidade baseado em uso e idade';
+COMMENT ON FUNCTION get_rag_statistics() IS 'Retorna estatísticas completas da base RAG';
+COMMENT ON FUNCTION get_documents_by_quality(text, text, integer) IS 'Retorna documentos filtrados por content_type e competencia, ordenados por quality_score e access_count.';

@@ -4,7 +4,7 @@
 -- Tabela para registrar tentativas de pagamento
 CREATE TABLE IF NOT EXISTS payment_attempts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   plan_id UUID NOT NULL REFERENCES subscription_plans(id) ON DELETE RESTRICT,
   
   -- Dados do pagamento
@@ -226,8 +226,8 @@ $$ LANGUAGE plpgsql;
 COMMENT ON TABLE payment_attempts IS 'Registra tentativas de pagamento dos usuários';
 COMMENT ON TABLE payment_transactions IS 'Armazena detalhes das transações do Mercado Pago';
 COMMENT ON TABLE webhook_logs IS 'Logs de webhooks recebidos do Mercado Pago';
-COMMENT ON FUNCTION process_payment_webhook IS 'Processa webhooks de pagamento do Mercado Pago';
+COMMENT ON FUNCTION process_payment_webhook(jsonb) IS 'Processa webhooks de pagamento do Mercado Pago';
 
 -- Dados de exemplo para teste (apenas em ambiente de desenvolvimento)
 -- INSERT INTO payment_attempts (user_id, plan_id, amount, external_reference, status, preference_id) 
--- VALUES ('user-test-id', 'plan-test-id', 19.90, 'test-ref-001', 'pending', 'test-preference-id'); 
+-- VALUES ('user-test-id', 'plan-test-id', 19.90, 'test-ref-001', 'pending', 'test-preference-id');

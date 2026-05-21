@@ -118,7 +118,7 @@ INSERT INTO llm_routing_profiles (task_id, model_id, nome, temperature, max_toke
 ('correcao_c5', 'deepseek/deepseek-r1', 'C5: Proposta de Intervenção', 0.3, 1024, to_jsonb(ARRAY['google/gemini-2.5-flash', 'openai/gpt-4-turbo']), true),
 ('sintese_final', 'openai/gpt-4o-3', 'Síntese Final', 0.4, 1024, to_jsonb(ARRAY['deepseek/deepseek-r1', 'google/gemini-2.5-pro']), true),
 ('fase3_reativa', 'llama-3.1-sonar-large-128k-online', 'Fase 3: Busca Reativa', 0.7, 2048, to_jsonb(ARRAY['llama-3.1-sonar-small-128k-online']), true),
-('ia_chat', 'openai/gpt-4-turbo', 'Chat com IA', 0.8, 2048, to_jsonb(ARRAY['openai/gpt-3.5-turbo', 'google/gemini-2.5-flash']), true),,
+('ia_chat', 'openai/gpt-4-turbo', 'Chat com IA', 0.8, 2048, to_jsonb(ARRAY['openai/gpt-3.5-turbo', 'google/gemini-2.5-flash']), true),
 ('resumo_ia', 'openai/gpt-4-turbo', 'Resumo IA do Aluno', 0.6, 1024, to_jsonb(ARRAY['openai/gpt-3.5-turbo', 'google/gemini-2.5-flash']), true)
 ON CONFLICT (task_id) DO NOTHING;
 

@@ -18,12 +18,6 @@ import { Gamificacao } from './pages/aluno/Gamificacao';
 // import { Planos } from './pages/aluno/Planos'; // Componente não existe ainda
 import { Temas } from './pages/aluno/Temas';
 
-// Páginas do Professor
-import { Dashboard as ProfessorDashboard } from './pages/professor/Dashboard';
-import { Turmas } from './pages/professor/Turmas';
-import { Correcoes } from './pages/professor/Correcoes';
-import { Comentarios } from './pages/professor/Comentarios';
-
 // Páginas do Admin
 import { Dashboard as AdminDashboard } from './pages/admin/Dashboard';
 import { Usuarios } from './pages/admin/Usuarios';
@@ -38,9 +32,6 @@ import ModelosPage from './pages/admin/Modelos';
 import { Moderacao } from './pages/admin/Moderacao';
 import { Planos } from './pages/admin/Planos';
 import RAGManagement from './RAGManagement';
-
-// Páginas do Professor
-import { FerramentasAvancadas } from './pages/professor/FerramentasAvancadas';
 
 // Páginas Públicas
 import { LandingPage } from './pages/public/LandingPage';
@@ -193,58 +184,16 @@ export function Router() {
     }
   }
 
-  // Páginas do Professor
+  // Painel professor fora do escopo atual (mock) — redireciona para aviso único
   if (user.profile === 'professor') {
-    switch (currentRoute) {
-      case '/professor/dashboard':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <ProfessorDashboard />
-          </ProtectedRoute>
-        );
-      case '/professor/ferramentas':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <FerramentasAvancadas />
-          </ProtectedRoute>
-        );
-      case '/professor/turmas':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <Turmas />
-          </ProtectedRoute>
-        );
-      case '/professor/correcoes':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <Correcoes />
-          </ProtectedRoute>
-        );
-      case '/professor/comentarios':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <Comentarios />
-          </ProtectedRoute>
-        );
-      case '/professor/estatisticas':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <PlaceholderPage title="Estatísticas" description="Métricas das suas turmas" />
-          </ProtectedRoute>
-        );
-      case '/professor/perfil':
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <PlaceholderPage title="Perfil Professor" description="Gerencie suas informações" />
-          </ProtectedRoute>
-        );
-      default:
-        return (
-          <ProtectedRoute requiredProfile="professor">
-            <ProfessorDashboard />
-          </ProtectedRoute>
-        );
-    }
+    return (
+      <ProtectedRoute requiredProfile="professor">
+        <PlaceholderPage
+          title="Painel do professor"
+          description="Este módulo está desativado nesta versão. O foco atual é correção de redações e chat do aluno."
+        />
+      </ProtectedRoute>
+    );
   }
 
   // Páginas do Admin

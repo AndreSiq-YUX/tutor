@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS rag_file_processing (
   file_path TEXT NOT NULL,
   file_size INTEGER NOT NULL CHECK (file_size > 0),
   mime_type TEXT NOT NULL,
-  uploaded_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  uploaded_by UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   
   -- Status de processamento
   status TEXT NOT NULL DEFAULT 'uploading' CHECK (status IN (
@@ -177,6 +177,6 @@ COMMENT ON COLUMN rag_file_processing.status IS 'Status atual do processamento d
 COMMENT ON COLUMN rag_file_processing.chunks_created IS 'Número de chunks criados durante o processamento';
 COMMENT ON COLUMN rag_file_processing.document_metadata IS 'Metadados extraídos do documento (JSON)';
 COMMENT ON COLUMN rag_file_processing.rag_document_ids IS 'IDs dos documentos criados na rag_knowledge_base';
-COMMENT ON FUNCTION update_processing_status IS 'Atualiza o status de processamento de um arquivo';
-COMMENT ON FUNCTION get_processing_stats IS 'Retorna estatísticas de processamento de arquivos';
-COMMENT ON FUNCTION cleanup_failed_processing IS 'Remove registros de processamentos falhos antigos';
+COMMENT ON FUNCTION update_processing_status(UUID, TEXT, JSONB, INTEGER, INTEGER) IS 'Atualiza o status de processamento de um arquivo';
+COMMENT ON FUNCTION get_processing_stats(INTEGER, UUID) IS 'Retorna estatísticas de processamento de arquivos';
+COMMENT ON FUNCTION cleanup_failed_processing() IS 'Remove registros de processamentos falhos antigos';

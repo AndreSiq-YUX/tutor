@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS chat_message_embeddings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   message_id UUID NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   embedding VECTOR(1536) NOT NULL, -- Jina v4 base embedding
   message_type TEXT CHECK (message_type IN ('question', 'essay_draft', 'feedback_request', 'general')),
   message_content TEXT NOT NULL, -- Cache do conteúdo para busca

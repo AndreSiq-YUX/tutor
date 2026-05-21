@@ -314,8 +314,8 @@ export const calculateCorrectionCost = async (correctionId: string): Promise<{
     // Calcular custo para cada competência
     const competenciasTasks = [
       { comp: 'C1', task: 'correcao_c1', feedback: correction.feedback_c1 },
-      { comp: 'C2', task: 'correcao_c2_c3', feedback: correction.feedback_c2 },
-      { comp: 'C3', task: 'correcao_c2_c3', feedback: correction.feedback_c3 },
+      { comp: 'C2', task: 'correcao_c2', feedback: correction.feedback_c2 },
+      { comp: 'C3', task: 'correcao_c3', feedback: correction.feedback_c3 },
       { comp: 'C4', task: 'correcao_c4', feedback: correction.feedback_c4 },
       { comp: 'C5', task: 'correcao_c5', feedback: correction.feedback_c5 },
       { comp: 'Síntese', task: 'sintese_final', feedback: correction.feedback_geral }
@@ -612,8 +612,8 @@ export const calculateCostMetrics = async (): Promise<{
         // Estimar custo para cada competência
         const competencias = [
           { task: 'correcao_c1', feedback: correction.feedback_c1 },
-          { task: 'correcao_c2_c3', feedback: correction.feedback_c2 },
-          { task: 'correcao_c2_c3', feedback: correction.feedback_c3 },
+          { task: 'correcao_c2', feedback: correction.feedback_c2 },
+          { task: 'correcao_c3', feedback: correction.feedback_c3 },
           { task: 'correcao_c4', feedback: correction.feedback_c4 },
           { task: 'correcao_c5', feedback: correction.feedback_c5 },
           { task: 'sintese_final', feedback: correction.feedback_geral }
